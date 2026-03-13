@@ -27,8 +27,12 @@ def test_config():
     return True
 
 
-def test_vad():
-    """测试 VAD 模块"""
+def test_vad(wav_file: str = None):
+    """测试 VAD 模块
+    
+    Args:
+        wav_file: 可选的 wav 文件路径，输入则进行文件处理测试
+    """
     print("\n" + "="*50)
     print("测试 2: VAD 语音活动检测")
     print("="*50)
@@ -54,12 +58,30 @@ def test_vad():
     segments = vad.get_speech_segments(test_frames)
     print(f"  检测到的语音片段: {segments}")
     
+    # 文件处理测试
+    if wav_file:
+        import os
+        if os.path.exists(wav_file):
+            print(f"  处理文件: {wav_file}")
+            result = vad.process_wav_file(wav_file)
+            print(f"  处理结果: {result['status']}")
+            print(f"  输出文件: {result['output']}")
+            print(f"  原始帧数: {result['original_frames']}")
+            print(f"  输出帧数: {result['output_frames']}")
+            print(f"  压缩率: {result['reduction']}")
+        else:
+            print(f"  ⚠️ 文件不存在: {wav_file}")
+    
     print("✅ VAD 模块 OK")
     return True
 
 
-def test_asr():
-    """测试 ASR 模块"""
+def test_asr(wav_file: str = None):
+    """测试 ASR 模块
+    
+    Args:
+        wav_file: 可选的 wav 文件路径，输入则进行转写测试
+    """
     print("\n" + "="*50)
     print("测试 3: ASR 语音识别 (Whisper)")
     print("="*50)
@@ -78,6 +100,20 @@ def test_asr():
     
     # 检查模型文件下载
     print(f"  模型已加载: {asr.is_loaded}")
+    
+    # 文件转写测试
+    if wav_file:
+        import os
+        if os.path.exists(wav_file):
+            print(f"\n  转写文件: {wav_file}")
+            result = asr.transcribe(wav_file)
+            text = result['text'].strip()
+            print(f"  识别结果: {text or '(无文字)'}")
+            if text:
+                print(f"  语言: {result.get('language', 'unknown')}")
+        else:
+            print(f"  ⚠️ 文件不存在: {wav_file}")
+    
     print("✅ ASR 模块 OK")
     return True
 
@@ -202,6 +238,7 @@ def main():
         "config", "vad", "asr", "speaker", "dialogue", "tts", "all"
     ], default="all", help="要测试的模块")
     parser.add_argument("--skip-download", action="store_true", help="跳过模型下载")
+    parser.add_argument("--wav", "-w", help="VAD测试用的wav文件路径")
     
     args = parser.parse_args()
     
@@ -219,14 +256,20 @@ def main():
     if args.module == "all":
         for name, test_fn in tests.items():
             try:
-                results[name] = test_fn()
+                if name in ("vad", "asr") and args.wav:
+                    results[name] = test_fn(args.wav)
+                else:
+                    results[name] = test_fn()
             except Exception as e:
                 print(f"❌ {name} 测试失败: {e}")
                 results[name] = False
     else:
         name = args.module
         try:
-            results[name] = tests[name]()
+            if name in ("vad", "asr") and args.wav:
+                results[name] = tests[name](args.wav)
+            else:
+                results[name] = tests[name]()
         except Exception as e:
             print(f"❌ {name} 测试失败: {e}")
             results[name] = False

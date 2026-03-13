@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from config import settings
-from audio import AudioRecorder, VADDetector
+from audio import VADDetector
 from speaker import SpeakerEncoder, SpeakerDatabase
 from asr import WhisperASR
 from dialogue import DialogueManager, LLMClient
@@ -25,12 +25,6 @@ class VoiceAssistant:
         
         # 初始化各模块
         print("Initializing Voice Assistant...")
-        
-        # 音频录制
-        self.recorder = AudioRecorder(
-            sample_rate=settings.AudioConfig.SAMPLE_RATE,
-            channels=settings.AudioConfig.CHANNELS
-        )
         
         # VAD
         self.vad = VADDetector(
@@ -63,10 +57,6 @@ class VoiceAssistant:
         self.tts = EdgeTTSEngine() if settings.TTSConfig.ENGINE == "edge" else TTSEngine()
         
         print("Voice Assistant initialized!")
-    
-    def list_audio_devices(self):
-        """列出音频设备"""
-        return self.recorder.list_devices()
     
     def process_audio(self, audio_path: str):
         """

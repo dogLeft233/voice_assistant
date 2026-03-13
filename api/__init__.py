@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+import uvicorn
 
 app = FastAPI(title="Voice Assistant API", version="0.1.0")
 
@@ -37,14 +38,10 @@ async def root():
     }
 
 
-# 导入路由（后续实现）
-# from . import audio, speaker, dialogue, tts
-# app.include_router(audio.router, prefix="/api", tags=["audio"])
-# app.include_router(speaker.router, prefix="/api", tags=["speaker"])
-# app.include_router(dialogue.router, prefix="/api", tags=["dialogue"])
-# app.include_router(tts.router, prefix="/api", tags=["tts"])
+# 导入路由
+from . import audio as audio_api
+app.include_router(audio_api.router, prefix="/api", tags=["Audio"])
 
 
 if __name__ == "__main__":
-    import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

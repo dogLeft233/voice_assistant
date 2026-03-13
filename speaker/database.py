@@ -150,6 +150,103 @@ class SpeakerDatabase:
             return True
         return False
     
+    def is_name_taken(self, name: str, exclude_speaker_id: str = None) -> bool:
+        """
+        检查名称是否已被使用
+        
+        Args:
+            name: 要检查的名称
+            exclude_speaker_id: 排除的用户ID（用于重命名时跳过自己）
+            
+        Returns:
+            是否已被使用
+        """
+        name_lower = name.lower().strip()
+        for speaker_id, info in self.speakers.items():
+            if exclude_speaker_id and speaker_id == exclude_speaker_id:
+                continue
+            if info.get('name', '').lower().strip() == name_lower:
+                return True
+        return False
+    
+    def get_next_guest_name(self) -> str:
+        """
+        获取下一个可用访客名称
+        
+        Returns:
+            访客名称，如"访客1"
+        """
+        existing_names = {s['name'] for s in self.speakers.values()}
+        i = 1
+        while f"访客{i}" in existing_names:
+            i += 1
+        return f"访客{i}"
+    
+    def generate_speaker_id(self) -> str:
+        """
+        生成新的说话人ID
+        
+        Returns:
+            说话人ID
+        """
+        import uuid
+        existing_ids = set(self.speakers.keys())
+        while True:
+            new_id = f"speaker_{uuid.uuid4().hex[:8]}"
+            if new_id not in existing_ids:
+                return new_id
+    
+    def rename(self, speaker_id: str, new_name: str) -> tuple[bool, str]:
+        """
+        重命名说话人（检查重名）
+        
+        Args:
+            speaker_id: 说话人ID
+            new_name: 新名称
+            
+        Returns:
+            (是否成功, 消息)
+        """
+        if speaker_id not in self.speakers:
+            return False, "用户不存在"
+        
+        # 检查重名
+        if self.is_name_taken(new_name, exclude_speaker_id=speaker_id):
+            return False, f"名称'{new_name}'已被使用，请更换"
+        
+        old_name = self.speakers[speaker_id]['name']
+        self.speakers[speaker_id]['name'] = new_name.strip()
+        self._save()
+        
+        logger.info("用户重命名, speaker_id=%s, old=%s, new=%s", 
+                   speaker_id, old_name, new_name)
+        return True, f"已将'{old_name}'重命名为'{new_name}'"
+    
+    def register_with_name(self, name: str, audio_path: str, profile: dict = None) -> tuple[Optional[str], str]:
+        """
+        直接通过声音注册新用户（不需要预先指定ID）
+        自动检查重名，如果重名则注册失败
+        
+        Args:
+            name: 用户名称
+            audio_path: 音频文件路径
+            profile: 额外信息
+            
+        Returns:
+            (speaker_id 或 None, 消息)
+        """
+        # 检查重名
+        if self.is_name_taken(name):
+            return None, f"名称'{name}'已被使用，请使用其他名称"
+        
+        # 生成ID并注册
+        speaker_id = self.generate_speaker_id()
+        
+        if self.enroll(speaker_id, name, audio_path, profile):
+            return speaker_id, f"欢迎新用户'{name}'！"
+        else:
+            return None, "注册失败，请重试"
+    
     def update(self, speaker_id: str, **kwargs) -> bool:
         """更新说话人信息"""
         if speaker_id in self.speakers:

@@ -27,29 +27,28 @@ class SiliconFlowTTSEngine:
     
     # 可用的 TTS 模型
     MODELS = {
-        "moss": "fnlp/MOSS-TTSD-v0.5",
-        "cosyvoice": "FunAudioLLM/CosyVoice2-0.5B"
+        "index-tts": "IndexTeam/IndexTTS-2",
     }
     
     # 预置声音
     PRESET_VOICES = {
-        # Male
-        "alex": "FunAudioLLM/CosyVoice2-0.5B:alex",
-        "benjamin": "FunAudioLLM/CosyVoice2-0.5B:benjamin",
-        "charles": "FunAudioLLM/CosyVoice2-0.5B:charles",
-        "david": "FunAudioLLM/CosyVoice2-0.5B:david",
-        # Female
-        "anna": "FunAudioLLM/CosyVoice2-0.5B:anna",
-        "bella": "FunAudioLLM/CosyVoice2-0.5B:bella",
-        "claire": "FunAudioLLM/CosyVoice2-0.5B:claire",
-        "diana": "FunAudioLLM/CosyVoice2-0.5B:diana"
+        # # Male
+        # "alex": "FunAudioLLM/CosyVoice2-0.5B:alex",
+        # "benjamin": "FunAudioLLM/CosyVoice2-0.5B:benjamin",
+        # "charles": "FunAudioLLM/CosyVoice2-0.5B:charles",
+        # "david": "FunAudioLLM/CosyVoice2-0.5B:david",
+        # # Female
+        # "anna": "FunAudioLLM/CosyVoice2-0.5B:anna",
+        # "bella": "FunAudioLLM/CosyVoice2-0.5B:bella",
+        # "claire": "FunAudioLLM/CosyVoice2-0.5B:claire",
+        # "diana": "FunAudioLLM/CosyVoice2-0.5B:diana"
     }
     
     def __init__(
         self,
         api_key: Optional[str] = None,
         base_url: str = "https://api.siliconflow.cn/v1",
-        model: str = "moss",
+        model: str = "index-tts",
         voice: Optional[str] = None,
         reference_audio: Optional[str] = None,
         reference_text: Optional[str] = None,

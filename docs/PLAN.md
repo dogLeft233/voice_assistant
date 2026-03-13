@@ -247,7 +247,6 @@ LLM选择：
 voice_assistant/
 ├── audio/
 │   ├── __init__.py
-│   ├── recorder.py      # 音频录制
 │   └── vad.py           # VAD检测
 ├── speaker/
 │   ├── __init__.py
@@ -528,7 +527,6 @@ voice_assistant/
 │   ├── components.py      # 自定义组件
 │   └── static/            # 静态资源
 ├── audio/                 # 音频处理
-│   ├── recorder.py
 │   └── vad.py
 ├── speaker/               # 说话人识别
 │   └── speaker_encoder.py
