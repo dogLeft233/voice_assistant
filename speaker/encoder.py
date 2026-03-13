@@ -74,8 +74,14 @@ class SpeakerEncoder:
             raise
         return self
     
-    def encode(self, audio_path: str) -> np.ndarray:
-        """提取音频的说话人 embedding (增强版，解决 WSL 路径加载问题)"""
+    def encode(self, audio_path: str, preprocess: bool = True) -> np.ndarray:
+        """
+        提取音频的说话人 embedding
+        
+        Args:
+            audio_path: 音频文件路径
+            preprocess: 是否进行音频预处理（统一为3秒）
+        """
         if self.model is None:
             self.load_model()
             
@@ -85,6 +91,31 @@ class SpeakerEncoder:
              raise FileNotFoundError(f"Python 确认找不到文件: {abs_path}")
 
         logger.debug("正在提取说话人 embedding, audio_path=%s", abs_path)
+        
+        # 2. 音频预处理（统一为3秒，提高识别准确率）
+        if preprocess:
+            try:
+                from audio.preprocessor import AudioPreprocessor
+                processor = AudioPreprocessor(target_duration=3.0)
+                samples, sr = processor.process(abs_path)
+                # 保存预处理后的音频到临时文件
+                import tempfile
+                with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp:
+                    tmp_path = tmp.name
+                # 用 pydub 保存
+                from pydub import AudioSegment
+                samples_int = (samples * 32767).astype(np.int16)
+                audio = AudioSegment(
+                    samples_int.tobytes(),
+                    frame_rate=sr,
+                    sample_width=2,
+                    channels=1
+                )
+                audio.export(tmp_path, format='wav')
+                abs_path = tmp_path
+                logger.info("音频预处理完成: 时长 %.2fs", len(samples)/sr)
+            except Exception as e:
+                logger.warning("音频预处理失败: %s，使用原始音频", e)
         
         try:
             # 方案 A: 尝试通过 torchaudio 手动加载，增加对 backend 的容错

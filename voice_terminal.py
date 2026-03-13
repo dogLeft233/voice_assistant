@@ -63,7 +63,7 @@ class VoiceTerminal:
             print("  👤 加载统一用户管理器...")
             self.user_manager = UnifiedUserManager(
                 data_dir=data_dir,
-                embedding_threshold=0.75
+                embedding_threshold=0.25  # 研究推荐值
             )
             print(f"  ✅ 已加载 {len(self.user_manager.list_users())} 个用户")
         except Exception as e:

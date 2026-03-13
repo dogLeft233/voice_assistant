@@ -159,13 +159,13 @@ class UnifiedUserManager:
     def __init__(
         self,
         data_dir: str = "data",
-        embedding_threshold: float = 0.75,
+        embedding_threshold: float = 0.25,  # 研究推荐值
         # 动态声纹更新参数
         enable_dynamic_update: bool = True,
         dynamic_update_alpha: float = 0.1,
-        dynamic_min_samples: int = 3,
-        dynamic_confidence_margin: float = 0.08,
-        dynamic_high_confidence: float = 0.93,
+        dynamic_min_samples: int = 2,  # 减少到2次
+        dynamic_confidence_margin: float = 0.05,  # 降低差距要求
+        dynamic_high_confidence: float = 0.50,  # 降低高置信度阈值
     ):
         """
         初始化统一用户管理器
