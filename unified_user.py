@@ -277,12 +277,30 @@ class UnifiedUserManager:
             if stored_emb is not None:
                 stored_embeddings[speaker_id] = np.array(stored_emb)
         
+        # 📊 计算与所有已注册用户的相似度
+        if stored_embeddings:
+            logger.info("🔍 声纹识别: 已有 %d 个注册用户", len(stored_embeddings))
+            emb_norm = embedding / np.linalg.norm(embedding)
+            for sid, stored_emb in stored_embeddings.items():
+                stored_norm = stored_emb / np.linalg.norm(stored_emb)
+                sim = float(np.dot(emb_norm, stored_norm))
+                name = self._users_cache.get(sid, {}).get('name', '未知')
+                logger.info("   📊 与 %s (%s) 相似度: %.4f", sid, name, sim)
+        
         # 使用动态声纹系统
         if self._dynamic_system and stored_embeddings:
             result = self._dynamic_system.verify_and_update(
                 current_embedding=embedding,
                 stored_embeddings=stored_embeddings
             )
+            
+            # 📊 记录动态系统决策
+            logger.info("🎯 动态声纹决策: status=%s, similarity=%.4f, should_update=%s, message=%s",
+                       result.status, result.similarity, result.should_update, result.message)
+            
+            if result.status in ('high_confidence', 'confident_match'):
+                pending = self._dynamic_system.get_pending_count(result.speaker_id)
+                logger.info("   📈 待更新样本数: %d", pending)
             
             # 处理验证结果
             if result.status == 'new_user':
@@ -304,7 +322,8 @@ class UnifiedUserManager:
                     user_data['embedding'] = updated_emb.tolist()
                     self._save_user(user_data)
                     embedding_updated = True
-                    logger.info("动态更新声纹: speaker_id=%s, 样本数=%d", speaker_id, sample_count)
+                    logger.info("🔄 动态更新声纹: speaker_id=%s, 样本数=%d, new_embedding[0:5]=%s", 
+                               speaker_id, sample_count, updated_emb[:5].tolist())
                 
                 return {
                     'speaker_id': speaker_id,
@@ -364,8 +383,8 @@ class UnifiedUserManager:
                 }
         
         if best_match:
-            logger.info("识别到已有用户: %s, similarity=%.4f", 
-                       best_match['speaker_id'], best_match['similarity'])
+            logger.info("👤 识别到已有用户: %s (%s), similarity=%.4f, is_new=%s",
+                       best_match['speaker_id'], best_match['name'], best_match['similarity'], False)
             return {
                 'speaker_id': best_match['speaker_id'],
                 'is_new': False,
@@ -390,7 +409,7 @@ class UnifiedUserManager:
         }
         self._save_user(user_data)
         
-        logger.info("创建新用户: %s", speaker_id)
+        logger.info("🆕 创建新用户: %s (当前共有 %d 个用户)", speaker_id, len(self._users_cache))
         return {
             'speaker_id': speaker_id,
             'is_new': True,
