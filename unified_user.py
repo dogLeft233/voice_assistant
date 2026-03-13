@@ -60,6 +60,10 @@ class UnifiedUserManager:
             # 验证历史
             self._verification_history: dict = {}
         
+        def get_pending_count(self, speaker_id: str) -> int:
+            """获取待更新样本数量"""
+            return len(self._pending_embeddings.get(speaker_id, []))
+        
         def verify_and_update(self, current_embedding, stored_embeddings) -> Dict:
             """验证并可能更新"""
             # 归一化
