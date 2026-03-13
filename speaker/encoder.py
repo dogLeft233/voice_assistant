@@ -74,7 +74,7 @@ class SpeakerEncoder:
             raise
         return self
     
-    def encode(self, audio_path: str, preprocess: bool = True) -> np.ndarray:
+    def encode(self, audio_path: str, preprocess: bool = False) -> np.ndarray:
         """
         提取音频的说话人 embedding
         
