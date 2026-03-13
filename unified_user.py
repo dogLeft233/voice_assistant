@@ -198,7 +198,7 @@ class UnifiedUserManager:
         # 动态声纹系统
         self._dynamic_system = None
         if enable_dynamic_update and DYNAMIC_EMBEDDING_AVAILABLE:
-            self._dynamic_system = _DynamicUserEmbedding(
+            self._dynamic_system = self._DynamicUserEmbedding(
                 update_alpha=dynamic_update_alpha,
                 min_samples=dynamic_min_samples,
                 confidence_margin=dynamic_confidence_margin,
