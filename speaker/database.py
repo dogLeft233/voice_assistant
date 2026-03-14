@@ -47,10 +47,23 @@ class SpeakerDatabase:
             json.dump(self.speakers, f, indent=2, ensure_ascii=False)
     
     def _get_encoder(self):
-        """获取编码器（延迟加载）"""
+        """获取编码器（延迟加载，支持 CAM++ 或 SpeechBrain）"""
         if self.encoder is None:
-            from speaker.encoder import SpeakerEncoder
-            self.encoder = SpeakerEncoder()
+            try:
+                from config.settings import SpeakerConfig
+                encoder_type = getattr(SpeakerConfig, 'ENCODER', 'speechbrain').lower()
+            except Exception:
+                encoder_type = 'speechbrain'
+            
+            if encoder_type == 'cam++':
+                from speaker.cam_encoder import CAMPlusEncoder
+                logger.info("使用 CAM++ 编码器")
+                self.encoder = CAMPlusEncoder(device="cpu")
+            else:
+                from speaker.encoder import SpeakerEncoder
+                logger.info("使用 SpeechBrain ECAPA-TDNN 编码器")
+                self.encoder = SpeakerEncoder()
+            
             self.encoder.load_model()
         return self.encoder
     

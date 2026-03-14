@@ -58,14 +58,16 @@ class VADConfig:
 # ============ Speaker配置 ============
 class SpeakerConfig:
     MODEL_SOURCE = "speechbrain/spkrec-ecapa-voxceleb"
-    THRESHOLD = 0.75
+    THRESHOLD = 0.31  # 研究推荐值
+    ENCODER = "cam++"  # 使用 CAM++ 编码器
     DEVICE = "cuda" if os.getenv("CUDA_AVAILABLE") else "cpu"
 
 
 # ============ ASR配置 ============
 class ASRConfig:
+    ENGINE = os.getenv("ASR_ENGINE", "sensevoice")  # sensevoice 或 whisper
     MODEL = os.getenv("WHISPER_MODEL", "base")
-    DEVICE = os.getenv("WHISPER_DEVICE", "auto")  # auto, cpu, cuda
+    DEVICE = os.getenv("WHISPER_DEVICE", "cpu")  # auto, cpu, cuda - 默认用 CPU 避免兼容性问题
     LANGUAGE = None  # None = 自动检测
 
 

@@ -50,11 +50,8 @@ class DialogueManager:
         
         # 组件初始化
         # 短期记忆（需要传入 llm_client 用于摘要）
-        self.short_term_memory = ShortTermMemory(
-            max_recent=5,
-            summary_threshold=10,
-            summarizer=llm_client
-        )
+        # 注意：这里改为按用户隔离的字典
+        self.short_term_memories: Dict[str, ShortTermMemory] = {}
         
         # 用户画像 + 长期记忆
         self.user_profile = UserProfile(
@@ -96,10 +93,25 @@ class DialogueManager:
         
         logger.info("切换当前用户: %s", speaker_id)
     
+    def _get_short_term_memory(self, speaker_id: str) -> ShortTermMemory:
+        """获取指定用户的短期记忆（如果不存在则创建）"""
+        if speaker_id not in self.short_term_memories:
+            # 不需要 summarizer，设为 None
+            self.short_term_memories[speaker_id] = ShortTermMemory(
+                max_recent=5,
+                summary_threshold=10,
+                summarizer=None
+            )
+            logger.info("为用户创建短期记忆: %s", speaker_id)
+        return self.short_term_memories[speaker_id]
+    
     def _save_user_history(self, speaker_id: str):
         """保存用户对话历史到 Profile"""
-        # 获取当前所有消息
-        messages = self.short_term_memory.get_full_history()
+        # 获取当前用户所有消息
+        stm = self.short_term_memories.get(speaker_id)
+        if not stm:
+            return
+        messages = stm.get_full_history()
         if messages:
             # 保存到用户Profile
             self.user_profile.update_dialogue_history(speaker_id, messages)
@@ -107,18 +119,23 @@ class DialogueManager:
     
     def _load_user_history(self, speaker_id: str):
         """从 Profile 加载用户历史到短期记忆"""
+        # 获取用户的短期记忆
+        stm = self._get_short_term_memory(speaker_id)
+        
         # 尝试从用户Profile加载历史
         history = self.user_profile.get_dialogue_history(speaker_id)
         
         if history:
             # 加载到短期记忆
-            self.short_term_memory.clear()
+            stm.clear()
             for msg in history:
-                self.short_term_memory.add_message(msg.get('role', 'user'), msg.get('content', ''))
+                stm.add_message(msg.get('role', 'user'), msg.get('content', ''))
+            logger.info("加载用户历史, speaker_id=%s, count=%s", speaker_id, len(history))
             logger.info("已加载用户历史, speaker_id=%s, count=%s", speaker_id, len(history))
         else:
             # 新用户或无历史，清空
-            self.short_term_memory.clear()
+            stm = self._get_short_term_memory(speaker_id)
+            stm.clear()
             logger.info("新用户或无历史记录, speaker_id=%s", speaker_id)
     
     def _maybe_update_name(self, content: str):
@@ -194,7 +211,7 @@ class DialogueManager:
         })
         
         # 4. 添加短期记忆（摘要 + 最近对话）
-        short_term_context = self.short_term_memory.get_context()
+        short_term_context = self._get_short_term_memory(sid).get_context()
         # 跳过第一个 system message（短期记忆自带的）
         for msg in short_term_context:
             if msg.get("role") != "system":
@@ -218,8 +235,9 @@ class DialogueManager:
         if role == "user" and speaker_id == self._current_speaker_id:
             self._maybe_update_name(content)
         
-        # 添加到短期记忆
-        self.short_term_memory.add_message(role, content)
+        # 添加到短期记忆（按用户隔离）
+        stm = self._get_short_term_memory(speaker_id)
+        stm.add_message(role, content)
         
         # 自动记忆提取：每次 assistant 回复后触发
         if role == "assistant" and self.enable_auto_memory:
@@ -233,7 +251,8 @@ class DialogueManager:
             return
         
         # 每隔N轮提取一次
-        msg_count = self.short_term_memory.message_count
+        stm = self._get_short_term_memory(speaker_id)
+        msg_count = stm.message_count
         if msg_count > 0 and msg_count % self.memory_extract_interval == 0:
             self._auto_extract_memory(speaker_id)
     
@@ -246,14 +265,16 @@ class DialogueManager:
         """
         # 触发自动记忆提取（每5轮）
         if self.enable_auto_memory and self._llm_client:
-            if self.short_term_memory.message_count % 5 == 0:
+            stm = self._get_short_term_memory(speaker_id)
+            if stm.message_count % 5 == 0:
                 self._auto_extract_memory(speaker_id)
     
     def _auto_extract_memory(self, speaker_id: str):
         """自动从对话中提取记忆"""
         try:
             # 获取最近的消息
-            recent_messages = self.short_term_memory.get_full_history()
+            stm = self._get_short_term_memory(speaker_id)
+            recent_messages = stm.get_full_history()
             
             if recent_messages:
                 # 提取并更新用户画像
@@ -307,7 +328,7 @@ class DialogueManager:
         })
         
         # 4. 添加短期记忆（摘要 + 最近对话）
-        short_term_context = self.short_term_memory.get_context()
+        short_term_context = self._get_short_term_memory(sid).get_context()
         # 跳过第一个 system message（短期记忆自带的）
         for msg in short_term_context:
             if msg.get("role") != "system":
@@ -356,7 +377,9 @@ class DialogueManager:
     
     def clear_history(self, speaker_id: str):
         """清除对话历史"""
-        self.short_term_memory.clear()
+        stm = self.short_term_memories.get(speaker_id)
+        if stm:
+            stm.clear()
         logger.info("清除对话历史, speaker_id=%s", speaker_id)
     
     def delete_user(self, speaker_id: str) -> bool:
@@ -426,7 +449,8 @@ class DialogueManager:
         Returns:
             提取的记忆
         """
-        recent_messages = self.short_term_memory.get_full_history()
+        stm = self._get_short_term_memory(speaker_id)
+        recent_messages = stm.get_full_history()
         return self.memory_extractor.extract(speaker_id, recent_messages)
 
 

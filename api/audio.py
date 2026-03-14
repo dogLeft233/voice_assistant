@@ -7,6 +7,7 @@ import sys
 import base64
 import tempfile
 import uuid
+from datetime import datetime
 from pathlib import Path
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from pydantic import BaseModel
@@ -59,7 +60,11 @@ def get_tts():
     global _tts
     if _tts is None:
         from tts.tts_engine import SiliconFlowTTSEngine
-        _tts = SiliconFlowTTSEngine()
+        from config.settings import TTSConfig
+        _tts = SiliconFlowTTSEngine(
+            reference_audio=TTSConfig.REFERENCE_AUDIO,
+            reference_text=TTSConfig.REFERENCE_TEXT
+        )
     return _tts
 
 
@@ -141,7 +146,7 @@ async def process_audio(audio: UploadFile = File(...)):
             if enrollment_success:
                 speaker_name = guest_name
                 # 同时在对话管理器中创建用户
-                dialogue_mgr.get_or_create_user(speaker_id, guest_name)
+                dialogue_mgr.set_current_user(speaker_id, guest_name)
             else:
                 # 注册失败，使用临时名称
                 speaker_name = guest_name
@@ -180,16 +185,23 @@ async def process_audio(audio: UploadFile = File(...)):
             with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
                 tmp_path = tmp.name
             
+            # 打印调试信息
+            print(f"TTS 配置: reference_audio={tts_engine.reference_audio}")
+            
             tts_engine.synthesize(reply_text, tmp_path)
             
             # 读取并转为 base64
             with open(tmp_path, "rb") as f:
                 reply_audio_base64 = base64.b64encode(f.read()).decode('utf-8')
             
+            print(f"TTS 合成成功, audio_size={len(reply_audio_base64)}")
+            
             # 清理临时文件
             os.remove(tmp_path)
         except Exception as e:
+            import traceback
             print(f"TTS 合成失败: {e}")
+            print(f"详细: {traceback.format_exc()}")
         
         # 5. 获取对话历史
         history = dialogue_mgr.get_history(speaker_id, include_system=False)
@@ -243,7 +255,7 @@ async def register_speaker(
             raise HTTPException(status_code=500, content="注册失败，请重试")
         
         # 创建对话用户
-        dialogue_mgr.get_or_create_user(speaker_id, name)
+        dialogue_mgr.set_current_user(speaker_id, name)
         
         return {
             "success": True,
@@ -255,6 +267,49 @@ async def register_speaker(
     finally:
         if os.path.exists(audio_path):
             os.remove(audio_path)
+
+
+@router.post("/create_speaker")
+async def create_speaker(name: Optional[str] = None):
+    """
+    手动创建用户（无需音频）
+    - 自动生成用户ID
+    - 如果未提供昵称，使用默认昵称（访客1、访客2...）
+    """
+    speaker_db = get_speaker_db()
+    dialogue_mgr = get_dialogue_manager()
+    
+    # 使用默认昵称或用户提供的昵称
+    if not name or not name.strip():
+        name = speaker_db.get_next_guest_name()
+    else:
+        name = name.strip()
+        # 检查重名
+        if speaker_db.is_name_taken(name):
+            raise HTTPException(
+                status_code=400,
+                detail=f"名称'{name}'已被使用，请使用其他名称"
+            )
+    
+    # 创建用户（不注册声纹）
+    speaker_id = speaker_db.generate_speaker_id()
+    
+    # 手动添加到数据库（不提供音频路径）
+    speaker_db.speakers[speaker_id] = {
+        "name": name,
+        "profile": {},
+        "created_at": datetime.now().isoformat()
+    }
+    speaker_db._save()
+    
+    # 创建对话用户
+    dialogue_mgr.set_current_user(speaker_id, name)
+    
+    return {
+        "speaker_id": speaker_id,
+        "name": name,
+        "message": f"用户 {name} 创建成功"
+    }
 
 
 @router.post("/rename_speaker")
@@ -289,6 +344,75 @@ async def get_chat_history(speaker_id: str):
     """获取指定用户的对话历史"""
     dialogue_mgr = get_dialogue_manager()
     return dialogue_mgr.get_history(speaker_id, include_system=False)
+
+
+class ChatRequest(BaseModel):
+    """聊天请求模型"""
+    speaker_id: str
+    message: str
+
+
+class ChatResponse(BaseModel):
+    """聊天响应模型"""
+    reply: str
+    speaker_id: str
+    speaker_name: str
+
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest):
+    """
+    文本聊天接口
+    - 根据 speaker_id 获取用户上下文
+    - 调用 LLM 生成回复
+    - 返回回复文本
+    
+    预留扩展（暂未实现）:
+    - ASR: 语音转文字
+    - TTS: 文字转语音
+    """
+    dialogue_mgr = get_dialogue_manager()
+    speaker_db = get_speaker_db()
+    
+    speaker_id = request.speaker_id
+    message = request.message.strip()
+    
+    if not message:
+        return ChatResponse(reply="消息不能为空", speaker_id=speaker_id, speaker_name="")
+    
+    # 获取用户信息
+    speaker_name = ""
+    if speaker_id in speaker_db.speakers:
+        speaker_name = speaker_db.speakers[speaker_id].get("name", "未知用户")
+    else:
+        # 用户不存在，创建临时用户
+        speaker_name = "新用户"
+    
+    # 确保用户存在
+    dialogue_mgr.set_current_user(speaker_id, speaker_name)
+    
+    # 获取对话上下文
+    context = dialogue_mgr.get_history(speaker_id)
+    
+    # 添加用户消息
+    context.append({"role": "user", "content": message})
+    
+    # 调用 LLM 生成回复
+    try:
+        llm_client = get_llm()
+        reply_text = llm_client.generate(context)
+    except Exception as e:
+        reply_text = f"抱歉，生成回复时出错: {str(e)}"
+    
+    # 添加到历史记录
+    dialogue_mgr.add_message(speaker_id, "user", message)
+    dialogue_mgr.add_message(speaker_id, "assistant", reply_text)
+    
+    return ChatResponse(
+        reply=reply_text,
+        speaker_id=speaker_id,
+        speaker_name=speaker_name
+    )
 
 
 @router.post("/chat/clear/{speaker_id}")
