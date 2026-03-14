@@ -522,12 +522,6 @@ def build_app():
             outputs=[chatbot]
         )
         
-        # 停止语音播放
-        stop_audio_btn.click(
-            lambda: (None, gr.update(visible=False)),
-            outputs=[audio_player, audio_player]
-        )
-        
         # 麦克风录音处理 - 当录音结束时自动处理
         def on_audio_recorded(audio_file, history, speaker_id):
             if not audio_file:
