@@ -308,10 +308,9 @@ def build_app():
     # Gradio 6.x theme 参数需要传传递给 launch()
     with gr.Blocks(title="语音助手") as app:
         gr.Markdown("# 🎙️ 语音助手")
-        gr.Markdown("支持用户管理、文本对话，语音功能预留中...")
         
         with gr.Row():
-            # ============ 左侧：用户管理 ============
+            # ============ 左侧：用户管理 + 语音输入输出 ============
             with gr.Column(scale=1, min_width=250):
                 gr.Markdown("### 👤 用户管理")
                 
@@ -321,7 +320,7 @@ def build_app():
                     choices=get_user_choices(),
                     value=None,
                     interactive=True,
-                    allow_custom_value=True  # 允许自定义值
+                    allow_custom_value=True
                 )
                 
                 # 用户名显示
@@ -343,7 +342,8 @@ def build_app():
                     new_name_input = gr.Textbox(
                         label="新昵称",
                         placeholder="输入新昵称",
-                        scale=2
+                        scale=2,
+                        interactive=True
                     )
                     btn_rename = gr.Button("✏️ 重命名", scale=1)
                 
@@ -351,19 +351,12 @@ def build_app():
                 btn_refresh = gr.Button("🔄 刷新用户列表", variant="secondary")
                 
                 gr.Markdown("---")
-                gr.Markdown("### 🎤 语音功能 (预留)")
-                gr.Markdown("""
-                - 长按麦克风录音
-                - 松开自动停止
-                - 自动识别语音和用户
-                """)
                 
-                # 麦克风录音（使用 gr.Microphone 实现长按录音）
+                # 麦克风录音
                 gr.Markdown("### 🎤 语音输入")
                 
                 microphone = gr.Microphone(
-                    label="长按录音",
-                    type="filepath",  # 获取文件路径，避免 numpy 序列化问题
+                    type="filepath",
                     interactive=True
                 )
                 
@@ -373,19 +366,26 @@ def build_app():
                     value="点击麦克风录音，松开后自动识别",
                     interactive=False
                 )
+                
+                # 语音回复播放（移到左侧）
+                gr.Markdown("### 🔊 语音回复")
+                audio_player = gr.Audio(
+                    label="语音回复",
+                    visible=True,
+                    autoplay=True
+                )
             
             # ============ 右侧：聊天界面 ============
-            with gr.Column(scale=3):
+            with gr.Column(scale=4):
                 gr.Markdown("### 💬 对话")
                 
                 # 聊天消息显示
                 chatbot = gr.Chatbot(
                     label="聊天记录",
-                    height=400,
-                    # Gradio 6 只支持图片路径或 URL
+                    height=500,
                     avatar_images=(
-                        "https://api.dicebear.com/7.x/personas/svg?seed=user",   # 用户头像
-                        "https://api.dicebear.com/7.x/bottts/svg?seed=assistant" # Bot头像
+                        "https://api.dicebear.com/7.x/personas/svg?seed=user",
+                        "https://api.dicebear.com/7.x/bottts/svg?seed=assistant"
                     )
                 )
                 
@@ -398,16 +398,6 @@ def build_app():
                         interactive=True
                     )
                     send_btn = gr.Button("发送", variant="primary", scale=1)
-                
-                # 语音播放控制（预留）
-                with gr.Row():
-                    audio_player = gr.Audio(
-                        label="语音回复",
-                        visible=False,
-                        autoplay=True,
-                        scale=2
-                    )
-                    stop_audio_btn = gr.Button("⏹️ 停止播放", variant="stop", scale=1)
                 
                 # 清空聊天按钮
                 btn_clear_chat = gr.Button("🗑️ 清空当前聊天记录", variant="secondary")
