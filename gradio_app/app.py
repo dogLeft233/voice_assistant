@@ -27,6 +27,12 @@ from service import get_service, ChatResult
 # ============ 全局服务 ============
 service = get_service()
 
+# 启动时预热模型（可选）
+try:
+    service.warm_up()
+except Exception as e:
+    print(f"预热失败: {e}")
+
 # ============ 状态管理 ============
 class AppState:
     """应用状态"""

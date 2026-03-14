@@ -74,6 +74,28 @@ class VoiceAssistantService:
         # 缓存配置
         self._config_loaded = False
     
+    def warm_up(self):
+        """预热：加载所有模型（启动时调用）"""
+        print("🔥 预热模型...")
+        
+        # 预加载说话人识别（CAM++）
+        print("  🔊 加载说话人识别模型...")
+        db = self.speaker_db
+        # 强制加载编码器
+        encoder = db._get_encoder()
+        if hasattr(encoder, 'load_model'):
+            encoder.load_model()
+        
+        # 预加载 ASR
+        print("  🎙️ 加载 ASR 模型...")
+        _ = self.asr
+        
+        # 预加载 TTS
+        print("  🔊 加载 TTS 模型...")
+        _ = self.tts
+        
+        print("✅ 预热完成")
+    
     # ============ 属性（延迟初始化）============
     
     @property
