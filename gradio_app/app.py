@@ -382,22 +382,20 @@ def build_app():
                 # 聊天消息显示
                 chatbot = gr.Chatbot(
                     label="聊天记录",
-                    height=500,
+                    height=650,
                     avatar_images=(
                         "https://api.dicebear.com/7.x/personas/svg?seed=user",
                         "https://api.dicebear.com/7.x/bottts/svg?seed=assistant"
                     )
                 )
                 
-                # 消息输入
-                with gr.Row():
-                    msg_input = gr.Textbox(
-                        label="发送消息",
-                        placeholder="输入消息...",
-                        scale=4,
-                        interactive=True
-                    )
-                    send_btn = gr.Button("发送", variant="primary", scale=1)
+                # 消息输入（直接回车发送）
+                msg_input = gr.Textbox(
+                    label="发送消息",
+                    placeholder="输入消息... (回车发送)",
+                    scale=1,
+                    interactive=True
+                )
                 
                 # 清空聊天按钮
                 btn_clear_chat = gr.Button("🗑️ 清空当前聊天记录", variant="secondary")
@@ -498,12 +496,6 @@ def build_app():
                 return "", history, name, audio_data, gr.update(visible=True)
             else:
                 return "", history, name, None, gr.update(visible=False)
-        
-        send_btn.click(
-            on_send,
-            inputs=[msg_input, user_dropdown, chatbot],
-            outputs=[msg_input, chatbot, user_name_display, audio_player, audio_player]
-        )
         
         # 回车发送
         msg_input.submit(
