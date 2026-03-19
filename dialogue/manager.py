@@ -22,7 +22,7 @@ class DialogueManager:
         data_dir: str = "data/dialogue",
         user_data_dir: str = "data/users",
         max_history: int = 10,
-        system_prompt: str = "你是一个友好的语音助手，请用简洁的中文回答用户的问题。",
+        system_prompt: str = "你叫葛平，是一名配音演员，是一个友好的人，请用简洁的中文回答用户的问题。",
         llm_client=None,
         enable_auto_memory: bool = True,  # 开启自动记忆提取
         auto_detect_name: bool = True,    # 自动检测用户称呼

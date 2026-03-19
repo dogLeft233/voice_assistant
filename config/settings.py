@@ -58,7 +58,7 @@ class VADConfig:
 # ============ Speaker配置 ============
 class SpeakerConfig:
     MODEL_SOURCE = "speechbrain/spkrec-ecapa-voxceleb"
-    THRESHOLD = 0.31  # 研究推荐值
+    THRESHOLD = 0.5  # 说话人识别阈值
     ENCODER = "cam++"  # 使用 CAM++ 编码器
     DEVICE = "cuda" if os.getenv("CUDA_AVAILABLE") else "cpu"
 

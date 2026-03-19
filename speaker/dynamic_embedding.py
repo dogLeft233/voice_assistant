@@ -35,7 +35,7 @@ class DynamicSpeakerEmbedding:
         embedding_dim: int = 192,
         
         # 验证阈值
-        similarity_threshold: float = 0.85,
+        similarity_threshold: float = 0.55,
         
         # 更新策略 (文献推荐 α=0.1)
         update_alpha: float = 0.1,

@@ -1,0 +1,26 @@
+name: voice
+channels:
+  - conda-forge
+  - pytorch
+  - nvidia
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  # 音频处理
+  - ffmpeg
+  - portaudio
+  # conda-forge 优先的包
+  - conda-forge::blas=openblas
+  - conda-forge::numpy
+  - conda-forge::scipy
+  - conda-forge::pillow
+  # CUDA 驱动（若无独立显卡可移除）
+  - nvidia::cuda-toolkit=12.1
+  - nvidia::cudnn
+  - nvidia::cuda-libraries-dev=12.1
+  # Python 包（通过 pip/uv 管理）
+  - pip
+  - pip:
+    - uv
+prefix: /home/glapion/anaconda3/envs/voice
